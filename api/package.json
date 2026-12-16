@@ -1,0 +1,17 @@
+{
+  "name": "hdplay4u-api",
+  "version": "2.0.0",
+  "description": "HDPlay4u — Render.com Node.js Scraper & TMDB Enrichment JSON API",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0-rc.12"
+  }
+}

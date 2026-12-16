@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>HDPlay4u API — Discover. Extract. Deliver. | Official Interactive Documentation</title>
+  <meta name="description"
+    content="HDPlay4u API — Discover. Extract. Deliver. Official interactive JSON &amp; REST API documentation for scraping movies, series, episodes, HLS streams, embed players, and download links from HDPlay4u." />
+  <meta name="keywords"
+    content="HDPlay4u, HDPlay4u API, movie scraper API, series streaming API, JSON API, web scraper" />
+  <meta name="author" content="HDPlay4u API" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('hdplay4u_theme') || 'light';
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+    function toggleDocsTheme() {
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var next = isDark ? 'light' : 'dark';
+      if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+      try { localStorage.setItem('hdplay4u_theme', next); } catch (e) {}
+      var btn = document.getElementById('docsThemeBtn');
+      if (btn) btn.textContent = next === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var btn = document.getElementById('docsThemeBtn');
+      if (btn) btn.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+    });
+  </script>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HDPlay4u API" />
+  <meta property="og:title" content="HDPlay4u API — Discover. Extract. Deliver. | Interactive API Docs" />
+  <meta property="og:description"
+    content="Web Scraper • JSON API • Cloud Ready — Official interactive API reference and live endpoint playground for HDPlay4u." />
+  <meta property="og:image" content="/assets/icon.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HDPlay4u API — Discover. Extract. Deliver." />
+  <meta name="twitter:description"
+    content="Web Scraper • JSON API • Cloud Ready — Official Interactive API Documentation." />
+  <meta name="twitter:image" content="/assets/icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="shortcut icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/css/docs.css" />
+</head>
+
+<body>
+
+  <!-- Mobile Top Navigation Bar -->
+  <header class="mobile-topbar">
+    <a href="#" class="mobile-brand">
+      <img src="/assets/icon.svg" onerror="this.src='assets/icon.svg'" alt="YouTube Logo"
+        class="mobile-brand-img" style="object-fit:contain;padding:4px;" />
+      <div>
+        <span class="mobile-brand-title">HDPlay4u API</span>
+        <span class="mobile-brand-sub">Docs &amp; Playground</span>
+      </div>
+    </a>
+    <div class="mobile-topbar-actions">
+      <a href="/" class="mobile-preview-btn">▶ Preview</a>
+      <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Toggle Navigation Menu">
+        ☰ Endpoints
+      </button>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
+
+  <aside class="sidebar" id="docsSidebar">
+    <div class="sidebar-top-row">
+      <a href="#" class="brand" onclick="closeMobileSidebar()">
+        <img src="/assets/icon.svg" onerror="this.src='assets/icon.svg'" alt="YouTube Logo"
+          class="brand-logo-img" style="object-fit:contain;padding:4px;" />
+        <div>
+          <span class="brand-title">HDPlay4u API</span>
+          <span class="brand-sub">Discover. Extract. Deliver.</span>
+        </div>
+      </a>
+      <button type="button" class="sidebar-close-btn" onclick="closeMobileSidebar()" aria-label="Close Menu">✕</button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-title">Overview</div>
+      <a href="#overview" class="nav-link" onclick="closeMobileSidebar()">Introduction &amp; Base URL</a>
+      <a href="#sources" class="nav-link" onclick="closeMobileSidebar()">Supported Sources</a>
+      <a href="#errors" class="nav-link" onclick="closeMobileSidebar()">Error Responses</a>
+      <a href="#developer" class="nav-link" onclick="closeMobileSidebar()">Developer Credits</a>
+      <a href="/" class="nav-link nav-link-highlight">▶ Live Streaming Preview</a>
+      <button type="button" id="docsThemeBtn" class="nav-link" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer;" onclick="toggleDocsTheme()">🌙 Dark Mode</button>
+    </div>
+
+    <div id="sidebarEndpoints"></div>
+  </aside>
+
+  <div class="main-wrap">
+    <!-- Hero Overview -->
+    <section id="overview" class="hero-card">
+      <div class="hero-top">
+        <div class="hero-brand-banner">
+          <img src="/assets/icon.svg" onerror="this.src='assets/icon.svg'" alt="YouTube Logo" class="hero-logo-img" style="object-fit:contain;padding:6px;" />
+          <div>
+            <h1 class="hero-title" id="docTitle">HDPlay4u Scraper API</h1>
+            <div class="hero-subtitle">
+              DISCOVER. EXTRACT. DELIVER. &bull; WEB SCRAPER &bull; JSON API &bull; CLOUD READY
+            </div>
+          </div>
+        </div>
+        <div class="badges-row">
+          <span class="badge status" id="docStatus">● Active</span>
+          <span class="badge version" id="docVersion">v2.0.0</span>
+        </div>
+      </div>
+
+      <p class="hero-desc" id="docDesc">
+        High-performance movie &amp; series streaming link extraction engine, multi-season episode indexer, embed
+        ad-bypasser, embed player, and download resolver powered by HDPlay4u. All API requests use the
+        <code>/api/hdplay4u</code> prefix (e.g. <code>/api/hdplay4u/home</code>).
+      </p>
+
+      <div class="base-url-bar">
+        <div class="base-url-box">
+          <span class="label">API Base URL</span>
+          <strong id="baseUrlText">http://localhost:3000/api</strong>
+        </div>
+        <div class="action-links">
+          <a href="/" class="btn-link primary">▶ Open Streaming Preview</a>
+          <a href="/api/docs?format=json" target="_blank" class="btn-link">{ } View Raw JSON Spec</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Sources -->
+    <h2 id="sources" class="section-heading">Target Platforms &amp; Ecosystem</h2>
+    <div id="sourcesContainer" class="sources-grid"></div>
+
+    <!-- Endpoints List -->
+    <h2 class="section-heading">API Endpoints Reference (<code>/api/*</code>)</h2>
+    <div id="endpointsContainer"></div>
+
+    <!-- Error Codes -->
+    <h2 id="errors" class="section-heading">Standard Error Responses</h2>
+    <div id="errorsContainer"></div>
+
+    <!-- Developer Credits -->
+    <h2 id="developer" class="section-heading">Developer &amp; Creator Credits</h2>
+    <section class="dev-credits-card">
+      <div class="dev-profile">
+        <img src="https://avatars.githubusercontent.com/u/242900595?v=4" alt="Rasel Khan" class="dev-avatar" />
+        <div>
+          <div class="dev-name">
+            Rasel Khan
+            <span class="dev-handle">@code9xrs-hub</span>
+          </div>
+          <div class="dev-role">Developer &bull; Builder &bull; Open Source</div>
+          <p class="dev-bio">
+            Building modern web experiences, streaming-platform interfaces, and practical developer tools.
+          </p>
+        </div>
+      </div>
+      <div class="dev-links">
+        <a href="https://github.com/code9xrs-hub" target="_blank" rel="noopener noreferrer" class="btn-link primary">★
+          Follow on GitHub</a>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/docs.js"></script>
+</body>
+
+</html>

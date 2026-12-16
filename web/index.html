@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>HDPlay4u — Watch Movies &amp; Series</title>
+  <meta name="description" content="HDPlay4u — Watch Movies &amp; Series Online." />
+  <meta name="theme-color" content="#ffffff" id="metaThemeColor" />
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('hdplay4u_theme') || 'light';
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="shortcut icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/preview.css" />
+</head>
+<body>
+  <!-- YouTube-Style Fixed Top Header -->
+  <header class="yt-header">
+    <div class="yt-header-left">
+      <button type="button" class="yt-icon-btn" aria-label="Menu" onclick="toggleSidebarResponsive()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"></path></svg>
+      </button>
+
+      <a class="yt-logo" href="#" onclick="navigateToView('home'); return false;" aria-label="HDPlay4u Home">
+        <span class="yt-logo-badge">
+          <svg viewBox="0 0 64 44" aria-hidden="true">
+            <rect width="64" height="44" rx="11" fill="#FF0000"/>
+            <circle cx="20" cy="14" r="4.2" fill="#FFFFFF"/>
+            <circle cx="20.6" cy="14.2" r="2.1" fill="#181818"/>
+            <circle cx="19.6" cy="13.2" r="0.9" fill="#FFFFFF"/>
+            <circle cx="44" cy="14" r="4.2" fill="#FFFFFF"/>
+            <circle cx="44.6" cy="14.2" r="2.1" fill="#181818"/>
+            <circle cx="43.6" cy="13.2" r="0.9" fill="#FFFFFF"/>
+            <polygon points="28,17.5 28,27.5 37.5,22.5" fill="#FFFFFF"/>
+            <path d="M24 31.5 Q32 37.5 40 31.5" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>HDPlay4u</span>
+        <span class="yt-logo-country">TV</span>
+      </a>
+    </div>
+
+    <div class="yt-search-wrap" id="searchWrap">
+      <button type="button" class="yt-icon-btn yt-mobile-back-btn" aria-label="Close search" onclick="closeMobileSearch()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></svg>
+      </button>
+      <form class="yt-search-form" id="searchForm" onsubmit="handleSearch(event)">
+        <div class="yt-search-input-box">
+          <input id="searchInput" type="search" placeholder="Search movies, series, IMDb, genre..." autocomplete="off" oninput="onSearchInput()" onfocus="onSearchFocus()" />
+          <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden onclick="clearSearch()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+          </button>
+        </div>
+        <button type="submit" class="yt-search-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+        </button>
+      </form>
+      <div class="yt-search-dropdown" id="searchDropdown"></div>
+    </div>
+
+    <div class="yt-header-right">
+      <button type="button" class="yt-icon-btn yt-mobile-search-btn" aria-label="Search" onclick="openMobileSearch()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+      </button>
+      <button type="button" class="yt-icon-btn" id="themeToggleBtn" aria-label="Switch theme" title="Switch to Dark Mode" onclick="toggleTheme()"></button>
+    </div>
+  </header>
+
+  <!-- YouTube Left Guide Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Guide">
+    <nav class="side-nav" aria-label="Primary">
+      <button type="button" class="side-link is-active" data-nav="home" onclick="navigateToView('home')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"></path></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="side-link" data-nav="latest" onclick="navigateToView('latest')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path></svg>
+        <span>Latest</span>
+      </button>
+      <button type="button" class="side-link" data-nav="movies" onclick="navigateToView('movies')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"></path></svg>
+        <span>Movies</span>
+      </button>
+      <button type="button" class="side-link" data-nav="series" onclick="navigateToView('series')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"></path></svg>
+        <span>Series</span>
+      </button>
+      <button type="button" class="side-link" data-nav="industries" onclick="navigateToView('industries')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"></path></svg>
+        <span>Industries</span>
+      </button>
+      <button type="button" class="side-link" data-nav="languages" onclick="navigateToView('languages')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"></path></svg>
+        <span>Languages</span>
+      </button>
+      <button type="button" class="side-link" data-nav="genres" onclick="navigateToView('genres')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z"></path></svg>
+        <span>Genres</span>
+      </button>
+    </nav>
+
+    <div class="side-divider"></div>
+
+    <div class="side-group">
+      <button type="button" class="side-group-btn" onclick="toggleSideGroup('sideIndustryList')">
+        <span>Industries</span><span>▾</span>
+      </button>
+      <div class="side-group-list" id="sideIndustryList"></div>
+    </div>
+
+    <div class="side-group">
+      <button type="button" class="side-group-btn" onclick="toggleSideGroup('sideLanguageList')">
+        <span>Languages</span><span>▾</span>
+      </button>
+      <div class="side-group-list" id="sideLanguageList"></div>
+    </div>
+
+    <div class="side-group">
+      <button type="button" class="side-group-btn" onclick="toggleSideGroup('sideGenreList')">
+        <span>Genres</span><span>▾</span>
+      </button>
+      <div class="side-group-list" id="sideGenreList"></div>
+    </div>
+
+    <div class="side-divider"></div>
+
+    <nav class="side-nav" aria-label="Developer">
+      <button type="button" id="pwaInstallBtn" class="side-link" title="Install App" onclick="installPwaApp()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"></path></svg>
+        <span>Install App</span>
+      </button>
+      <a href="/api.html" class="side-link" title="API Docs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"></path></svg>
+        <span>API Docs</span>
+      </a>
+    </nav>
+  </aside>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Main Content -->
+  <main class="main-wrap">
+    <!-- Browse / Option Pages View -->
+    <div id="browseView">
+      <div class="filter-chips-bar" id="filterChipsBar">
+        <button type="button" class="filter-chip is-active" data-chip="home" onclick="navigateToView('home')">Home</button>
+        <button type="button" class="filter-chip" data-chip="latest" onclick="navigateToView('latest')">Latest</button>
+        <button type="button" class="filter-chip" data-chip="movies" onclick="navigateToView('movies')">Movies</button>
+        <button type="button" class="filter-chip" data-chip="series" onclick="navigateToView('series')">Series</button>
+        <button type="button" class="filter-chip" data-chip="industries" onclick="navigateToView('industries')">Industries</button>
+        <button type="button" class="filter-chip" data-chip="languages" onclick="navigateToView('languages')">Languages</button>
+        <button type="button" class="filter-chip" data-chip="genres" onclick="navigateToView('genres')">Genres</button>
+      </div>
+
+      <div id="continueWatchingSection"></div>
+
+      <div id="taxonomyContainer"></div>
+
+      <section>
+        <div class="row-head">
+          <h2 id="resultsTitle">Now playing</h2>
+          <span id="resultsCount" class="row-count">Loading...</span>
+        </div>
+
+        <div id="resultsContainer" class="poster-grid">
+          <div class="yt-skeleton-card"><div class="yt-skeleton-thumb yt-shimmer"></div><div class="yt-skeleton-info"><div class="yt-skeleton-avatar yt-shimmer"></div><div class="yt-skeleton-lines"><div class="yt-skeleton-line w-90 yt-shimmer"></div><div class="yt-skeleton-line w-65 yt-shimmer"></div></div></div></div>
+          <div class="yt-skeleton-card"><div class="yt-skeleton-thumb yt-shimmer"></div><div class="yt-skeleton-info"><div class="yt-skeleton-avatar yt-shimmer"></div><div class="yt-skeleton-lines"><div class="yt-skeleton-line w-90 yt-shimmer"></div><div class="yt-skeleton-line w-65 yt-shimmer"></div></div></div></div>
+          <div class="yt-skeleton-card"><div class="yt-skeleton-thumb yt-shimmer"></div><div class="yt-skeleton-info"><div class="yt-skeleton-avatar yt-shimmer"></div><div class="yt-skeleton-lines"><div class="yt-skeleton-line w-90 yt-shimmer"></div><div class="yt-skeleton-line w-65 yt-shimmer"></div></div></div></div>
+          <div class="yt-skeleton-card"><div class="yt-skeleton-thumb yt-shimmer"></div><div class="yt-skeleton-info"><div class="yt-skeleton-avatar yt-shimmer"></div><div class="yt-skeleton-lines"><div class="yt-skeleton-line w-90 yt-shimmer"></div><div class="yt-skeleton-line w-65 yt-shimmer"></div></div></div></div>
+        </div>
+
+        <div id="paginationBar" class="pagination-bar"></div>
+      </section>
+    </div>
+
+    <!-- Single Unified YouTube Watch Page (for Movies & Series) -->
+    <div id="watchView" style="display: none;">
+      <div class="yt-watch-layout">
+        <div class="yt-watch-primary">
+          <div class="video-frame-wrap" id="videoFrameWrap">
+            <div class="player-placeholder">Loading embed player...</div>
+          </div>
+
+          <h1 class="yt-watch-title" id="watchTitle">Loading...</h1>
+
+          <div class="yt-channel-row">
+            <div class="yt-channel-left">
+              <span class="yt-avatar">HD</span>
+              <div>
+                <div class="yt-channel-name">HDPlay4u</div>
+                <div class="yt-channel-sub" id="watchTypeBadge">Embed Player</div>
+              </div>
+            </div>
+            <button type="button" class="back-btn" onclick="goBackFromWatch()">← Back to Browse</button>
+          </div>
+
+          <div id="metadataSection"></div>
+        </div>
+
+        <aside class="yt-watch-secondary">
+          <h3 class="yt-upnext-heading">Up next</h3>
+          <div id="upNextList" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/preview.js"></script>
+</body>
+</html>
