@@ -1,0 +1,82 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HDPlay4u</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">HDPlay4u settings</string>
+
+    <!-- Loading -->
+    <string name="loading">Loadingâ€¦</string>
+    <string name="loading_description">Loading HDPlay4u</string>
+    <string name="splash_tagline">Movies &amp; Series Streaming</string>
+    <string name="page_progress_description">Page loading progress</string>
+
+    <!-- Errors -->
+    <string name="error_offline_title">You\'re offline</string>
+    <string name="error_offline_message">Check your Wi-Fi or mobile data connection and try again.</string>
+    <string name="error_dns_title">Can\'t find the server</string>
+    <string name="error_dns_message">The address couldn\'t be resolved. Check your connection or DNS settings and try again.</string>
+    <string name="error_connection_title">Connection failed</string>
+    <string name="error_connection_message">HDPlay4u couldn\'t reach the server. Please try again in a moment.</string>
+    <string name="error_timeout_title">Taking too long</string>
+    <string name="error_timeout_message">The server didn\'t respond in time. Please try again.</string>
+    <string name="error_ssl_title">Secure connection failed</string>
+    <string name="error_ssl_message">The site\'s security certificate couldn\'t be verified, so the page was not loaded.</string>
+    <string name="error_server_title">Server problem</string>
+    <string name="error_server_message">The website is having trouble or is down for maintenance. Try again later.</string>
+    <string name="error_renderer_title">The page crashed</string>
+    <string name="error_renderer_message">The web engine stopped unexpectedly. Retry to restart HDPlay4u.</string>
+    <string name="error_unknown_title">Something went wrong</string>
+    <string name="error_unknown_message">The page couldn\'t be loaded. Please try again.</string>
+    <string name="retry">Retry</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="network_settings">Network settings</string>
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="no_app_for_link">No app can open this link.</string>
+
+    <!-- No internet popup -->
+    <string name="no_internet_title">No internet connection</string>
+    <string name="no_internet_message">HDPlay4u needs the internet to stream. Check your Wi-Fi or mobile data and try again.</string>
+    <string name="try_again">Try again</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="back_online_title">You\'re back online</string>
+    <string name="back_online_message">Reloading HDPlay4uâ€¦</string>
+
+    <!-- Exit -->
+    <string name="exit_title">Exit HDPlay4u?</string>
+    <string name="exit_message">You\'re at the start page.</string>
+    <string name="exit">Exit</string>
+    <string name="stay">Stay</string>
+
+    <!-- Downloads -->
+    <string name="download_title">Download file?</string>
+    <string name="download_message">Save \"%1$s\" from %2$s to your Downloads folder?</string>
+    <string name="download">Download</string>
+    <string name="cancel">Cancel</string>
+    <string name="download_started">Download started. Progress is shown in your notifications.</string>
+    <string name="download_failed">The download couldn\'t be started.</string>
+    <string name="download_unsupported">This download isn\'t supported in the app.</string>
+    <string name="download_blocked">This file can\'t be downloaded from the app.</string>
+    <string name="download_permission_denied">Storage permission is needed to save downloads on this Android version.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="filter_title">Ad and tracker filtering</string>
+    <string name="filter_summary">Best-effort blocking of known ad and tracker domains. It does not remove every ad and can occasionally break a player. If the site misbehaves, turn this off â€” the page reloads automatically.</string>
+    <string name="external_title">Open external links in a Custom Tab</string>
+    <string name="external_summary">Links to other websites open in an in-app browser tab. Turn off to use your default browser instead.</string>
+    <string name="clear_data_title">Clear website data</string>
+    <string name="clear_data_summary">Removes cookies, cache and stored site data. You may be signed out.</string>
+    <string name="clear_data_confirm_title">Clear website data?</string>
+    <string name="clear_data_confirm_message">This signs you out of HDPlay4u and removes locally stored site data.</string>
+    <string name="clear">Clear</string>
+    <string name="data_cleared">Website data cleared.</string>
+    <string name="about_title">About</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_body">HDPlay4u contains no analytics and does not record the titles you watch, pages you visit, searches or login details. Sign-in and browsing happen inside the website itself, which has its own privacy policy.</string>
+
+    <!-- Developer configuration warning -->
+    <string name="config_error_title">App not configured</string>
+</resources>
+

@@ -1,5 +1,25 @@
+# Dependencies & local tooling
 node_modules/
 .wrangler/
 .dev.vars
 .env
-web/
+
+# Private backend API (kept local / private Render deployment)
+api/
+render.yaml
+
+# Android build artifacts & signing secrets (never commit)
+Android App/.gradle/
+Android App/build/
+Android App/app/build/
+Android App/local.properties
+Android App/.idea/
+Android App/*.iml
+Android App/captures/
+Android App/.externalNativeBuild/
+Android App/.cxx/
+Android App/*.apk
+Android App/*.aab
+Android App/keystore.properties
+Android App/*.jks
+Android App/*.keystore

@@ -1,0 +1,25 @@
+{
+  "name": "HDPlay4u — Watch Movies & Series",
+  "short_name": "HDPlay4u",
+  "description": "Watch Movies & Series Online — Powered by HDPlay4u Scraper API",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ff0000",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+# Animora ad / tracker domain rules
+# --------------------------------------------------------------------------------------------
+# Format (one rule per line):
+#   example.com      deny   - blocks example.com and every subdomain (matched on parsed HOSTNAME)
+#   @@example.com    allow  - never blocked; an allow rule always wins over a deny rule
+#   # comment        ignored
+#
+# Rules are matched against the request host on label boundaries only. Nothing is ever matched
+# against the path, file extension or words like "video", "stream", "player" or "cdn".
+# First-party hosts (AppConfig.TRUSTED_HOSTS) are never filtered regardless of these rules.
+#
+# Update process: see README.md ("Updating the blocklist"). Review every addition for false
+# positives, add a test case in AdTrackerFilterTest, then retest playback with the filter on.
+# This is best-effort network filtering, not a guarantee of an ad-free experience.
+# --------------------------------------------------------------------------------------------
+
+# --- Allow rules (essential services that must never be filtered) ---
+@@animora.web.app
+@@animora.firebaseapp.com
+@@firebaseio.com
+@@firebasestorage.googleapis.com
+@@firestore.googleapis.com
+@@identitytoolkit.googleapis.com
+@@securetoken.googleapis.com
+@@gstatic.com
+@@fonts.googleapis.com
+
+# --- Google ad serving ---
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+adservice.google.com
+pagead2.googlesyndication.com
+2mdn.net
+
+# --- Major ad exchanges / networks ---
+adnxs.com
+adsrvr.org
+advertising.com
+adform.net
+amazon-adsystem.com
+casalemedia.com
+criteo.com
+criteo.net
+openx.net
+pubmatic.com
+rubiconproject.com
+smartadserver.com
+33across.com
+moatads.com
+taboola.com
+outbrain.com
+revcontent.com
+mgid.com
+
+# --- Pop-under / push / aggressive video-ad networks ---
+popads.net
+popcash.net
+propellerads.com
+exoclick.com
+exosrv.com
+juicyads.com
+trafficjunky.net
+adsterra.com
+hilltopads.net
+onclickads.net
+adcash.com
+clickadu.com
+a-ads.com
+
+# --- Analytics / trackers ---
+google-analytics.com
+scorecardresearch.com
+quantserve.com
+hotjar.com
+
+# --- More pop-under / push / redirect networks ---
+monetag.com
+propellerclick.com
+pushails.com
+pushwhy.com
+notifpush.com
+ad-maven.com
+admaven.com
+adsco.re
+adskeeper.com
+adskeeper.co.uk
+clickadilla.com
+richads.com
+trafficstars.com
+tsyndicate.com
+exdynsrv.com
+realsrv.com
+magsrv.com
+bidvertiser.com
+popmyads.com
+adspyglass.com
+yllix.com
+plugrush.com
+traffichaus.com
+zeropark.com
+adxpansion.com
+kadam.net
+evadav.com
+hilltopads.com
+adtng.com
+coinzilla.com
+bitmedia.io
+clickaine.com
+ero-advertising.com
+highperformanceformat.com
+highrevenuenetwork.com
+profitablegatecpm.com
+highcpmrevenuegate.com
+effectivegatecpm.com
+cpmrevenuegate.com
+
+# --- More ad exchanges / video-ad / verification ---
+onetag-sys.com
+lijit.com
+sovrn.com
+sharethrough.com
+indexww.com
+bidswitch.net
+contextweb.com
+gumgum.com
+triplelift.com
+teads.tv
+media.net
+adsafeprotected.com
+doubleverify.com
+serving-sys.com
+yieldmo.com
+connatix.com
+springserve.com
+spotxchange.com
+spotx.tv
+googletagservices.com
+adtrafficquality.google
+
+# --- More analytics / trackers ---
+mc.yandex.ru
+ads.yahoo.com
+analytics.yahoo.com
+bat.bing.com
+clarity.ms
+static.ads-twitter.com
+ads.linkedin.com
+snap.licdn.com
+ads.tiktok.com
+analytics.tiktok.com
+
+# --- Streaming / embed sticky banner & pop networks ---
+effectivegatecpm.com
+highperformanceformat.com
+profitablegatecpm.com
+adsterra.com
+adsterratech.com
+propellerads.com
+monetag.com
+hilltopads.net
+popads.net
+popcash.net
+acscdn.com
+a-ads.com
+exoclick.com
+realsrv.com
+onclkds.com
+juicyads.com
+clickadu.com
+galaksion.com
+richpush.co
+evadav.com
+pushground.com
+mgid.com
+taboola.com
+outbrain.com
+trafficstars.com
+trafficjunky.net
+adskeeper.com
+revcontent.com
+ero-advertising.com
+tsyndicate.com
+betterbanner.org
+histats.com
+whos.amung.us

@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon to reach app settings without any native chrome over the website. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_settings"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long">
+        <intent
+            android:action="com.hdplay4u.app.OPEN_SETTINGS"
+            android:targetPackage="com.hdplay4u.app"
+            android:targetClass="com.hdplay4u.app.MainActivity" />
+    </shortcut>
+</shortcuts>
