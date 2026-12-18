@@ -1538,7 +1538,67 @@ function toggleTheme() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const next = isDark ? 'light' : 'dark';
   try { localStorage.setItem(THEME_KEY, next); } catch { }
-  applyTheme(next);
+
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) {
+    btn.classList.add('is-animating');
+    setTimeout(() => btn.classList.remove('is-animating'), 420);
+  }
+
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
+    applyTheme(next);
+    return;
+  }
+
+  const rect = btn ? btn.getBoundingClientRect() : null;
+  const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 40;
+  const y = rect ? rect.top + rect.height / 2 : 28;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  if (typeof document.startViewTransition === 'function') {
+    const transition = document.startViewTransition(() => {
+      applyTheme(next);
+    });
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 500,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        }
+      );
+    }).catch(() => {});
+    return;
+  }
+
+  // Fallback full-page circular reveal for browsers without View Transitions API
+  const ripple = document.createElement('div');
+  ripple.className = 'theme-switch-ripple';
+  ripple.style.background = next === 'dark' ? '#0f0f0f' : '#ffffff';
+  ripple.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+  document.body.appendChild(ripple);
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      ripple.style.clipPath = `circle(${endRadius}px at ${x}px ${y}px)`;
+    });
+  });
+
+  setTimeout(() => {
+    applyTheme(next);
+    ripple.style.opacity = '0';
+    setTimeout(() => ripple.remove(), 240);
+  }, 360);
 }
 
 let deferredPwaPrompt = null;
