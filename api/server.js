@@ -5,6 +5,7 @@ import * as cheerio from 'cheerio';
 import apiDocs from './docs.json' with { type: 'json' };
 
 const HDPLAY4U_BASE = process.env.HDPLAY4U_BASE || "https://hdplay4u.tv";
+const MOVIELINKBD_BASE = process.env.MOVIELINKBD_BASE || "https://movielinkbd.tv";
 const TMDB_API_KEY = process.env.TMDB_API_KEY || "603012c6211557c86f04a30876807052";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p";
@@ -677,10 +678,167 @@ const scrapeHdPlay4uDetails = async (rawUrl) => {
     };
 };
 
-const scrapeHdPlay4uStreams = async (rawUrl) => {
+const decodeMovieLinkBdLcg = (b64, seedHex, roundsStr) => {
+    try {
+        let s = parseInt(seedHex, 16);
+        const r = parseInt(roundsStr, 10) || 0;
+        for (let i = 0; i < r; i++) s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+            s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+            bytes[i] = bin.charCodeAt(i) ^ ((s >>> 16) & 0xff);
+        }
+        return JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+        return null;
+    }
+};
+
+const parseMovieLinkBdEmbeds = (rawHtml) => {
+    const embeds = [];
+    const seen = new Set();
+    const addEmbed = (rawUrl) => {
+        if (!rawUrl || typeof rawUrl !== 'string') return;
+        const clean = decodeBasicEntities(rawUrl.trim());
+        if (!/^https?:\/\//i.test(clean)) return;
+        if (/(googletagmanager|google-analytics|doubleclick|facebook|twitter|schema\.org)/i.test(clean)) return;
+        if (/\.(?:jpg|jpeg|png|webp|gif|svg|css|js|ico|woff2?)(\?|$)/i.test(clean)) return;
+        if (!seen.has(clean)) {
+            seen.add(clean);
+            embeds.push(clean);
+        }
+    };
+
+    const inlineMatch = rawHtml.match(/<script[^>]*id=["']mlbdInlinePlayerData["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (inlineMatch) {
+        const tagMatch = inlineMatch[0].match(/<script[^>]+>/i)?.[0] || '';
+        const seedMatch = tagMatch.match(/data-seed=["']([^"']+)["']/i);
+        const roundsMatch = tagMatch.match(/data-rounds=["']([^"']+)["']/i);
+        const content = inlineMatch[1].trim();
+        let parsed = null;
+        if (seedMatch) {
+            parsed = decodeMovieLinkBdLcg(content, seedMatch[1], roundsMatch ? roundsMatch[1] : '0');
+        } else {
+            try { parsed = JSON.parse(content); } catch { parsed = null; }
+        }
+        if (parsed) {
+            const walk = (node) => {
+                if (!node) return;
+                if (typeof node === 'string') {
+                    if (/^https?:\/\//i.test(node) && /(embed|player|fsl|stream|watch|video|iframe|play|file)/i.test(node)) {
+                        addEmbed(node);
+                    }
+                    return;
+                }
+                if (Array.isArray(node)) {
+                    for (const item of node) walk(item);
+                    return;
+                }
+                if (typeof node === 'object') {
+                    for (const [k, v] of Object.entries(node)) {
+                        if (typeof v === 'string' && /(embed|iframe|player|stream|src|url|link)/i.test(k)) {
+                            addEmbed(v);
+                        } else {
+                            walk(v);
+                        }
+                    }
+                }
+            };
+            walk(parsed);
+        }
+    }
+
+    for (const m of rawHtml.matchAll(/<iframe[^>]+(?:src|data-src)=["']([^"']+)["']/gi)) {
+        addEmbed(m[1]);
+    }
+
+    return embeds;
+};
+
+const scrapeMovieLinkBdEmbed = async (title, year = null, type = null) => {
+    if (!title) return null;
+    const startMs = Date.now();
+    const cleanQuery = String(title).replace(/\(\d{4}\)/g, '').replace(/[:\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleanQuery) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+        const searchUrl = `${MOVIELINKBD_BASE}/search?q=${encodeURIComponent(cleanQuery)}`;
+        const searchHtml = await fetchText(searchUrl, {
+            headers: getHeaders(MOVIELINKBD_BASE),
+            signal: controller.signal
+        });
+        const $ = loadHtml(searchHtml);
+        const candidates = [];
+        $('a[href*="/movie/"], a[href*="/series/"]').each((_, a) => {
+            const href = $(a).attr('href');
+            if (!href) return;
+            const abs = href.startsWith('http') ? href : `${MOVIELINKBD_BASE}${href.startsWith('/') ? '' : '/'}${href}`;
+            const cardText = $(a).text().replace(/\s+/g, ' ').trim() || $(a).attr('title') || '';
+            if (cardText && !candidates.some(c => c.url === abs)) {
+                candidates.push({ url: abs, text: cardText });
+            }
+        });
+
+        if (candidates.length === 0) return null;
+        const qTokens = cleanQuery.toLowerCase().split(/\s+/).filter(Boolean);
+        let best = candidates[0];
+        let bestScore = -1;
+        for (const c of candidates) {
+            const low = c.text.toLowerCase();
+            let score = 0;
+            for (const tok of qTokens) {
+                if (low.includes(tok)) score += 2;
+            }
+            if (year && low.includes(String(year))) score += 2;
+            if (type === 'series' && c.url.includes('/series/')) score += 1;
+            if (type === 'movie' && c.url.includes('/movie/')) score += 1;
+            if (score > bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+
+        const pageHtml = await fetchText(best.url, {
+            headers: getHeaders(MOVIELINKBD_BASE),
+            signal: controller.signal
+        });
+        const embeds = parseMovieLinkBdEmbeds(pageHtml);
+        const embedLink = embeds[0] || null;
+        if (!embedLink) return null;
+
+        return {
+            server: 'Server 2 • MovieLinkBD',
+            language: 'Multi Audio',
+            languages: [],
+            quality: 'HD',
+            qualities: [],
+            link: embedLink,
+            type: 'embed',
+            source: 'MovieLinkBD',
+            page_url: best.url,
+            response_time_ms: Date.now() - startMs,
+            is_bypassed: true
+        };
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+const scrapeHdPlay4uStreams = async (rawUrl, hint = {}) => {
     const pageUrl = normalizeHdPlay4uUrl(rawUrl);
+    const s1Start = Date.now();
+
+    const mlbdPromise = hint.title
+        ? scrapeMovieLinkBdEmbed(hint.title, hint.year, hint.type)
+        : null;
 
     const html = await fetchText(pageUrl, { headers: getHeaders(HDPLAY4U_BASE) });
+    const s1Ms = Date.now() - s1Start;
     const playData = extractHdPlay4uGlobalJson(html, '__PA_PLAY__');
     const seriesData = extractHdPlay4uGlobalJson(html, '__PA_SERIES__');
 
@@ -698,18 +856,35 @@ const scrapeHdPlay4uStreams = async (rawUrl) => {
 
     const imdbId = movie.imdb_id || seriesData?.imdb_id || item.imdb_id || extractImdbIdFromUrl(pageUrl);
     const tmdbId = movie.tmdb_id || item.tmdb_id || null;
-    const tmdbFull = await fetchTmdbFullDetails(tmdbId, imdbId, isSeries ? 'series' : 'movie');
+    const resolvedTitleHint = movie.title || item.title || seriesData?.title || hint.title || null;
+    const resolvedYearHint = ((movie.release_date || item.release_date || '').match(/\b(19|20)\d{2}\b/)?.[0]) || hint.year || null;
 
-    const streams = embedUrl ? [{
-        server: 'HDPlay4u Embed Player',
-        language: langs.join(', ') || 'Multi Audio',
-        languages: langs,
-        quality: quals.join(', ') || item.print_name || 'HD',
-        qualities: quals,
-        link: embedUrl,
-        type: 'embed',
-        is_bypassed: true
-    }] : [];
+    const [tmdbFull, mlbdServer] = await Promise.all([
+        fetchTmdbFullDetails(tmdbId, imdbId, isSeries ? 'series' : 'movie'),
+        mlbdPromise || scrapeMovieLinkBdEmbed(resolvedTitleHint, resolvedYearHint, isSeries ? 'series' : 'movie')
+    ]);
+
+    const streams = [];
+    if (embedUrl) {
+        streams.push({
+            server: 'Server 1 • HDPlay4u',
+            language: langs.join(', ') || 'Multi Audio',
+            languages: langs,
+            quality: quals.join(', ') || item.print_name || 'HD',
+            qualities: quals,
+            link: embedUrl,
+            type: 'embed',
+            source: 'HDPlay4u',
+            response_time_ms: s1Ms,
+            is_bypassed: true
+        });
+    }
+    if (mlbdServer && mlbdServer.link) {
+        streams.push(mlbdServer);
+    }
+
+    // Order by fastest response time (randomized tie-breaker)
+    streams.sort((a, b) => (a.response_time_ms ?? 9999) - (b.response_time_ms ?? 9999));
 
     const subtitles = Array.isArray(item.subtitles) ? item.subtitles : [];
     const resolvedTitle = tmdbFull?.title || movie.title || item.title || seriesData?.title || null;
@@ -717,16 +892,17 @@ const scrapeHdPlay4uStreams = async (rawUrl) => {
     const resolvedBackdrop = tmdbFull?.backdrop || movie.cover_url || item.cover || seriesData?.backdrop || resolvedPoster;
     const resolvedReleaseDate = tmdbFull?.release_date || movie.release_date || item.release_date || null;
     const resolvedRuntime = tmdbFull?.runtime_minutes || movie.runtime_minutes || item.runtime_minutes || null;
+    const primaryEmbed = streams[0]?.link || embedUrl;
 
     return {
         source: 'HDPlay4u',
         url: pageUrl,
         title: resolvedTitle,
         thumbnail_image: resolvedBackdrop,
-        embed_url: embedUrl,
+        embed_url: primaryEmbed,
         embed_player: {
-            url: embedUrl,
-            iframe: `<iframe src="${embedUrl}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>`
+            url: primaryEmbed,
+            iframe: `<iframe src="${primaryEmbed}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>`
         },
         metadata: {
             title: resolvedTitle,
@@ -964,10 +1140,25 @@ const handleRequest = async (request) => {
             const rawUrl = url.searchParams.get('url');
             if (!rawUrl) return jsonResponse({ error: "URL is required" }, 400);
             try {
-                const data = await scrapeHdPlay4uStreams(rawUrl);
+                const data = await scrapeHdPlay4uStreams(rawUrl, {
+                    title: url.searchParams.get('title'),
+                    year: url.searchParams.get('year'),
+                    type: url.searchParams.get('type')
+                });
                 return sendApiResponse(data, 0);
             } catch (err) {
-                return handleScraperError(err, "Failed to extract embed player from HDPlay4u");
+                return handleScraperError(err, "Failed to extract embed player from servers");
+            }
+        }
+
+        if (pathname === '/movielinkbd/embed') {
+            const q = url.searchParams.get('q') || url.searchParams.get('title');
+            if (!q) return jsonResponse({ error: "Query 'q' or 'title' is required" }, 400);
+            try {
+                const srv = await scrapeMovieLinkBdEmbed(q, url.searchParams.get('year'), url.searchParams.get('type'));
+                return sendApiResponse({ source: 'MovieLinkBD', query: q, stream: srv }, 300);
+            } catch (err) {
+                return handleScraperError(err, "Failed to extract MovieLinkBD embed");
             }
         }
 
