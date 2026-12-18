@@ -5,7 +5,6 @@ import * as cheerio from 'cheerio';
 import apiDocs from './docs.json' with { type: 'json' };
 
 const HDPLAY4U_BASE = process.env.HDPLAY4U_BASE || "https://hdplay4u.tv";
-const MOVIELINKBD_BASE = process.env.MOVIELINKBD_BASE || "https://movielinkbd.tv";
 const TMDB_API_KEY = process.env.TMDB_API_KEY || "603012c6211557c86f04a30876807052";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p";
@@ -24,7 +23,7 @@ const tmdbFindByImdb = async (imdbId, preferredType = 'movie') => {
     const cacheKey = `${imdbId}:${preferredType}`;
     if (tmdbFindCache.has(cacheKey)) return tmdbFindCache.get(cacheKey);
     try {
-        const res = await fetch(`${TMDB_BASE}/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${TMDB_API_KEY}`);
+        const res = await fetch(`${TMDB_BASE}/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${TMDB_API_KEY}`, { signal: AbortSignal.timeout(6000) });
         if (!res.ok) return null;
         const data = await res.json();
         const match = preferredType === 'series'
@@ -37,7 +36,7 @@ const tmdbFindByImdb = async (imdbId, preferredType = 'movie') => {
         const mediaType = data.tv_results?.[0] && (preferredType === 'series' || !data.movie_results?.[0]) ? 'tv' : 'movie';
         let chosenBackdropPath = match.backdrop_path || null;
         try {
-            const imgRes = await fetch(`${TMDB_BASE}/${mediaType}/${match.id}/images?api_key=${TMDB_API_KEY}&include_image_language=en,null`);
+            const imgRes = await fetch(`${TMDB_BASE}/${mediaType}/${match.id}/images?api_key=${TMDB_API_KEY}&include_image_language=en,null`, { signal: AbortSignal.timeout(6000) });
             if (imgRes.ok) {
                 const imgData = await imgRes.json();
                 chosenBackdropPath = pickTmdbBackdropPath(imgData, chosenBackdropPath);
@@ -110,7 +109,7 @@ const fetchTmdbFullDetails = async (tmdbId, imdbId, type = 'movie') => {
 
     try {
         const url = `${TMDB_BASE}/${mediaType}/${resolvedId}?api_key=${TMDB_API_KEY}&append_to_response=credits,keywords,videos,release_dates,content_ratings,images&include_image_language=en,null`;
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
         if (!res.ok) return null;
         const d = await res.json();
 
@@ -139,7 +138,12 @@ const fetchTmdbFullDetails = async (tmdbId, imdbId, type = 'movie') => {
             contentRating = cert || null;
         }
 
-        const ytVideo = (Array.isArray(d.videos?.results) ? d.videos.results : []).find(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
+        const ytList = (Array.isArray(d.videos?.results) ? d.videos.results : []).filter(v => v && v.site === 'YouTube' && v.key);
+        const ytVideo = ytList.find(v => v.type === 'Trailer' && v.official)
+            || ytList.find(v => v.type === 'Trailer')
+            || ytList.find(v => v.type === 'Teaser')
+            || ytList[0]
+            || null;
 
         const voteAvg = typeof d.vote_average === 'number' && d.vote_average > 0 ? Number(d.vote_average.toFixed(1)) : null;
         const chosenBackdropPath = pickTmdbBackdropPath(d.images, d.backdrop_path);
@@ -163,7 +167,10 @@ const fetchTmdbFullDetails = async (tmdbId, imdbId, type = 'movie') => {
             directors,
             cast,
             keywords,
-            trailer_url: ytVideo ? `https://www.youtube.com/watch?v=${ytVideo.key}` : null
+            trailer_key: ytVideo ? ytVideo.key : null,
+            trailer_name: ytVideo ? (ytVideo.name || 'Official Trailer') : null,
+            trailer_url: ytVideo ? `https://www.youtube.com/watch?v=${ytVideo.key}` : null,
+            trailer_embed_url: ytVideo ? `https://www.youtube-nocookie.com/embed/${ytVideo.key}?autoplay=1&rel=0` : null
         };
 
         if (tmdbDetailCache.size >= TMDB_CACHE_MAX) {
@@ -267,6 +274,7 @@ const getHeaders = (refererUrl, extra = {}) => ({
 const fetchText = async (url, options = {}) => {
     const res = await fetch(url, {
         redirect: 'follow',
+        signal: options.signal || AbortSignal.timeout(12000),
         ...options
     });
     if (!res.ok) {
@@ -278,9 +286,12 @@ const fetchText = async (url, options = {}) => {
 };
 
 const handleScraperError = (err, contextMessage) => {
-    const statusCode = err.status || 500;
+    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    const statusCode = err?.status || (isTimeout ? 504 : 500);
     let message = contextMessage;
-    if (statusCode === 404) {
+    if (isTimeout) {
+        message = "Upstream server timed out";
+    } else if (statusCode === 404) {
         message = "Target resource or page not found";
     } else if (statusCode === 403) {
         message = "Access blocked by target server (Cloudflare / WAF)";
@@ -605,8 +616,52 @@ const searchHdPlay4u = async (query, filters = {}) => {
     };
 };
 
-const scrapeHdPlay4uDetails = async (rawUrl) => {
+const scrapeHdPlay4uDetails = async (rawUrl, hint = {}) => {
     const pageUrl = normalizeHdPlay4uUrl(rawUrl);
+    const isSeriesUrl = pageUrl.includes('/series/') || hint.type === 'series';
+    const urlImdbId = hint.imdb_id || extractImdbIdFromUrl(pageUrl);
+    const urlTmdbId = hint.tmdb_id || null;
+
+    // TMDB-first path: avoid scraping HDPlay4u HTML when IMDb/TMDB ID is already known
+    if (urlImdbId || urlTmdbId) {
+        const directTmdb = await fetchTmdbFullDetails(urlTmdbId, urlImdbId, isSeriesUrl ? 'series' : 'movie');
+        if (directTmdb) {
+            return {
+                source: 'TMDB',
+                url: pageUrl,
+                title: directTmdb.title,
+                type: isSeriesUrl ? 'series' : 'movie',
+                imdb_id: urlImdbId,
+                tmdb_id: directTmdb.tmdb_id,
+                release_date: directTmdb.release_date,
+                release_year: (directTmdb.release_date || '').match(/\b(19|20)\d{2}\b/)?.[0] || null,
+                runtime_minutes: directTmdb.runtime_minutes,
+                quality: null,
+                qualities: [],
+                rating: directTmdb.rating,
+                user_score_percent: directTmdb.user_score_percent,
+                vote_count: directTmdb.vote_count,
+                popularity: directTmdb.popularity,
+                age_rating: directTmdb.content_rating,
+                tagline: directTmdb.tagline,
+                synopsis: directTmdb.overview,
+                poster: directTmdb.poster,
+                backdrop: directTmdb.backdrop,
+                trailer_key: directTmdb.trailer_key,
+                trailer_name: directTmdb.trailer_name,
+                trailer_url: directTmdb.trailer_url,
+                trailer_embed_url: directTmdb.trailer_embed_url,
+                genres: directTmdb.genres,
+                languages: directTmdb.languages,
+                industry: null,
+                status: directTmdb.status,
+                cast: directTmdb.cast,
+                directors: directTmdb.directors,
+                keywords: directTmdb.keywords
+            };
+        }
+    }
+
     const html = await fetchText(pageUrl, { headers: getHeaders(HDPLAY4U_BASE) });
     const $ = loadHtml(html);
 
@@ -667,7 +722,10 @@ const scrapeHdPlay4uDetails = async (rawUrl) => {
         synopsis: tmdbFull?.overview || (isSeries ? seriesData?.overview : movie.overview) || item.overview || $('meta[name="description"]').attr('content') || null,
         poster: tmdbFull?.poster || poster,
         backdrop: tmdbFull?.backdrop || backdrop,
+        trailer_key: tmdbFull?.trailer_key || item.trailer_key || null,
+        trailer_name: tmdbFull?.trailer_name || null,
         trailer_url: tmdbFull?.trailer_url || (item.trailer_key ? `https://www.youtube.com/watch?v=${item.trailer_key}` : null),
+        trailer_embed_url: tmdbFull?.trailer_embed_url || (item.trailer_key ? `https://www.youtube-nocookie.com/embed/${item.trailer_key}?autoplay=1&rel=0` : null),
         genres: tmdbFull?.genres?.length ? tmdbFull.genres : (Array.isArray(item.categories) ? item.categories : []),
         languages: tmdbFull?.languages?.length ? tmdbFull.languages : languages,
         industry: item.industry || null,
@@ -678,167 +736,9 @@ const scrapeHdPlay4uDetails = async (rawUrl) => {
     };
 };
 
-const decodeMovieLinkBdLcg = (b64, seedHex, roundsStr) => {
-    try {
-        let s = parseInt(seedHex, 16);
-        const r = parseInt(roundsStr, 10) || 0;
-        for (let i = 0; i < r; i++) s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) {
-            s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-            bytes[i] = bin.charCodeAt(i) ^ ((s >>> 16) & 0xff);
-        }
-        return JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-        return null;
-    }
-};
-
-const parseMovieLinkBdEmbeds = (rawHtml) => {
-    const embeds = [];
-    const seen = new Set();
-    const addEmbed = (rawUrl) => {
-        if (!rawUrl || typeof rawUrl !== 'string') return;
-        const clean = decodeBasicEntities(rawUrl.trim());
-        if (!/^https?:\/\//i.test(clean)) return;
-        if (/(googletagmanager|google-analytics|doubleclick|facebook|twitter|schema\.org)/i.test(clean)) return;
-        if (/\.(?:jpg|jpeg|png|webp|gif|svg|css|js|ico|woff2?)(\?|$)/i.test(clean)) return;
-        if (!seen.has(clean)) {
-            seen.add(clean);
-            embeds.push(clean);
-        }
-    };
-
-    const inlineMatch = rawHtml.match(/<script[^>]*id=["']mlbdInlinePlayerData["'][^>]*>([\s\S]*?)<\/script>/i);
-    if (inlineMatch) {
-        const tagMatch = inlineMatch[0].match(/<script[^>]+>/i)?.[0] || '';
-        const seedMatch = tagMatch.match(/data-seed=["']([^"']+)["']/i);
-        const roundsMatch = tagMatch.match(/data-rounds=["']([^"']+)["']/i);
-        const content = inlineMatch[1].trim();
-        let parsed = null;
-        if (seedMatch) {
-            parsed = decodeMovieLinkBdLcg(content, seedMatch[1], roundsMatch ? roundsMatch[1] : '0');
-        } else {
-            try { parsed = JSON.parse(content); } catch { parsed = null; }
-        }
-        if (parsed) {
-            const walk = (node) => {
-                if (!node) return;
-                if (typeof node === 'string') {
-                    if (/^https?:\/\//i.test(node) && /(embed|player|fsl|stream|watch|video|iframe|play|file)/i.test(node)) {
-                        addEmbed(node);
-                    }
-                    return;
-                }
-                if (Array.isArray(node)) {
-                    for (const item of node) walk(item);
-                    return;
-                }
-                if (typeof node === 'object') {
-                    for (const [k, v] of Object.entries(node)) {
-                        if (typeof v === 'string' && /(embed|iframe|player|stream|src|url|link)/i.test(k)) {
-                            addEmbed(v);
-                        } else {
-                            walk(v);
-                        }
-                    }
-                }
-            };
-            walk(parsed);
-        }
-    }
-
-    for (const m of rawHtml.matchAll(/<iframe[^>]+(?:src|data-src)=["']([^"']+)["']/gi)) {
-        addEmbed(m[1]);
-    }
-
-    return embeds;
-};
-
-const scrapeMovieLinkBdEmbed = async (title, year = null, type = null) => {
-    if (!title) return null;
-    const startMs = Date.now();
-    const cleanQuery = String(title).replace(/\(\d{4}\)/g, '').replace(/[:\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!cleanQuery) return null;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
-    try {
-        const searchUrl = `${MOVIELINKBD_BASE}/search?q=${encodeURIComponent(cleanQuery)}`;
-        const searchHtml = await fetchText(searchUrl, {
-            headers: getHeaders(MOVIELINKBD_BASE),
-            signal: controller.signal
-        });
-        const $ = loadHtml(searchHtml);
-        const candidates = [];
-        $('a[href*="/movie/"], a[href*="/series/"]').each((_, a) => {
-            const href = $(a).attr('href');
-            if (!href) return;
-            const abs = href.startsWith('http') ? href : `${MOVIELINKBD_BASE}${href.startsWith('/') ? '' : '/'}${href}`;
-            const cardText = $(a).text().replace(/\s+/g, ' ').trim() || $(a).attr('title') || '';
-            if (cardText && !candidates.some(c => c.url === abs)) {
-                candidates.push({ url: abs, text: cardText });
-            }
-        });
-
-        if (candidates.length === 0) return null;
-        const qTokens = cleanQuery.toLowerCase().split(/\s+/).filter(Boolean);
-        let best = candidates[0];
-        let bestScore = -1;
-        for (const c of candidates) {
-            const low = c.text.toLowerCase();
-            let score = 0;
-            for (const tok of qTokens) {
-                if (low.includes(tok)) score += 2;
-            }
-            if (year && low.includes(String(year))) score += 2;
-            if (type === 'series' && c.url.includes('/series/')) score += 1;
-            if (type === 'movie' && c.url.includes('/movie/')) score += 1;
-            if (score > bestScore) {
-                bestScore = score;
-                best = c;
-            }
-        }
-
-        const pageHtml = await fetchText(best.url, {
-            headers: getHeaders(MOVIELINKBD_BASE),
-            signal: controller.signal
-        });
-        const embeds = parseMovieLinkBdEmbeds(pageHtml);
-        const embedLink = embeds[0] || null;
-        if (!embedLink) return null;
-
-        return {
-            server: 'Server 2 • MovieLinkBD',
-            language: 'Multi Audio',
-            languages: [],
-            quality: 'HD',
-            qualities: [],
-            link: embedLink,
-            type: 'embed',
-            source: 'MovieLinkBD',
-            page_url: best.url,
-            response_time_ms: Date.now() - startMs,
-            is_bypassed: true
-        };
-    } catch {
-        return null;
-    } finally {
-        clearTimeout(timer);
-    }
-};
-
-const scrapeHdPlay4uStreams = async (rawUrl, hint = {}) => {
+const scrapeHdPlay4uStreams = async (rawUrl) => {
     const pageUrl = normalizeHdPlay4uUrl(rawUrl);
-    const s1Start = Date.now();
-
-    const mlbdPromise = hint.title
-        ? scrapeMovieLinkBdEmbed(hint.title, hint.year, hint.type)
-        : null;
-
     const html = await fetchText(pageUrl, { headers: getHeaders(HDPLAY4U_BASE) });
-    const s1Ms = Date.now() - s1Start;
     const playData = extractHdPlay4uGlobalJson(html, '__PA_PLAY__');
     const seriesData = extractHdPlay4uGlobalJson(html, '__PA_SERIES__');
 
@@ -856,35 +756,18 @@ const scrapeHdPlay4uStreams = async (rawUrl, hint = {}) => {
 
     const imdbId = movie.imdb_id || seriesData?.imdb_id || item.imdb_id || extractImdbIdFromUrl(pageUrl);
     const tmdbId = movie.tmdb_id || item.tmdb_id || null;
-    const resolvedTitleHint = movie.title || item.title || seriesData?.title || hint.title || null;
-    const resolvedYearHint = ((movie.release_date || item.release_date || '').match(/\b(19|20)\d{2}\b/)?.[0]) || hint.year || null;
+    const tmdbFull = await fetchTmdbFullDetails(tmdbId, imdbId, isSeries ? 'series' : 'movie');
 
-    const [tmdbFull, mlbdServer] = await Promise.all([
-        fetchTmdbFullDetails(tmdbId, imdbId, isSeries ? 'series' : 'movie'),
-        mlbdPromise || scrapeMovieLinkBdEmbed(resolvedTitleHint, resolvedYearHint, isSeries ? 'series' : 'movie')
-    ]);
-
-    const streams = [];
-    if (embedUrl) {
-        streams.push({
-            server: 'Server 1 • HDPlay4u',
-            language: langs.join(', ') || 'Multi Audio',
-            languages: langs,
-            quality: quals.join(', ') || item.print_name || 'HD',
-            qualities: quals,
-            link: embedUrl,
-            type: 'embed',
-            source: 'HDPlay4u',
-            response_time_ms: s1Ms,
-            is_bypassed: true
-        });
-    }
-    if (mlbdServer && mlbdServer.link) {
-        streams.push(mlbdServer);
-    }
-
-    // Order by fastest response time (randomized tie-breaker)
-    streams.sort((a, b) => (a.response_time_ms ?? 9999) - (b.response_time_ms ?? 9999));
+    const streams = embedUrl ? [{
+        server: 'HDPlay4u Embed Player',
+        language: langs.join(', ') || 'Multi Audio',
+        languages: langs,
+        quality: quals.join(', ') || item.print_name || 'HD',
+        qualities: quals,
+        link: embedUrl,
+        type: 'embed',
+        is_bypassed: true
+    }] : [];
 
     const subtitles = Array.isArray(item.subtitles) ? item.subtitles : [];
     const resolvedTitle = tmdbFull?.title || movie.title || item.title || seriesData?.title || null;
@@ -892,17 +775,16 @@ const scrapeHdPlay4uStreams = async (rawUrl, hint = {}) => {
     const resolvedBackdrop = tmdbFull?.backdrop || movie.cover_url || item.cover || seriesData?.backdrop || resolvedPoster;
     const resolvedReleaseDate = tmdbFull?.release_date || movie.release_date || item.release_date || null;
     const resolvedRuntime = tmdbFull?.runtime_minutes || movie.runtime_minutes || item.runtime_minutes || null;
-    const primaryEmbed = streams[0]?.link || embedUrl;
 
     return {
         source: 'HDPlay4u',
         url: pageUrl,
         title: resolvedTitle,
         thumbnail_image: resolvedBackdrop,
-        embed_url: primaryEmbed,
+        embed_url: embedUrl,
         embed_player: {
-            url: primaryEmbed,
-            iframe: `<iframe src="${primaryEmbed}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>`
+            url: embedUrl,
+            iframe: `<iframe src="${embedUrl}" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>`
         },
         metadata: {
             title: resolvedTitle,
@@ -924,7 +806,10 @@ const scrapeHdPlay4uStreams = async (rawUrl, hint = {}) => {
             directors: tmdbFull?.directors?.length ? tmdbFull.directors : (Array.isArray(item.directors) ? item.directors : []),
             cast: tmdbFull?.cast?.length ? tmdbFull.cast : (Array.isArray(item.cast) ? item.cast : []),
             keywords: tmdbFull?.keywords || [],
-            trailer_url: tmdbFull?.trailer_url || null
+            trailer_key: tmdbFull?.trailer_key || item.trailer_key || null,
+            trailer_name: tmdbFull?.trailer_name || null,
+            trailer_url: tmdbFull?.trailer_url || (item.trailer_key ? `https://www.youtube.com/watch?v=${item.trailer_key}` : null),
+            trailer_embed_url: tmdbFull?.trailer_embed_url || (item.trailer_key ? `https://www.youtube-nocookie.com/embed/${item.trailer_key}?autoplay=1&rel=0` : null)
         },
         subtitles,
         streams
@@ -1129,10 +1014,35 @@ const handleRequest = async (request) => {
             const rawUrl = url.searchParams.get('url');
             if (!rawUrl) return jsonResponse({ error: "URL is required" }, 400);
             try {
-                const data = await scrapeHdPlay4uDetails(rawUrl);
+                const data = await scrapeHdPlay4uDetails(rawUrl, {
+                    imdb_id: url.searchParams.get('imdb_id'),
+                    tmdb_id: url.searchParams.get('tmdb_id'),
+                    type: url.searchParams.get('type')
+                });
                 return sendApiResponse(data, 1200);
             } catch (err) {
                 return handleScraperError(err, "Failed to load metadata");
+            }
+        }
+
+        if (pathname === '/trailer') {
+            const imdbId = url.searchParams.get('imdb_id') || extractImdbIdFromUrl(url.searchParams.get('url'));
+            const tmdbId = url.searchParams.get('tmdb_id');
+            const type = url.searchParams.get('type') || (String(url.searchParams.get('url') || '').includes('/series/') ? 'series' : 'movie');
+            if (!imdbId && !tmdbId) return jsonResponse({ error: "imdb_id, tmdb_id, or url with IMDb ID is required" }, 400);
+            try {
+                const tmdb = await fetchTmdbFullDetails(tmdbId, imdbId, type);
+                return sendApiResponse({
+                    source: 'TMDB',
+                    tmdb_id: tmdb?.tmdb_id || tmdbId || null,
+                    imdb_id: imdbId || null,
+                    trailer_key: tmdb?.trailer_key || null,
+                    trailer_name: tmdb?.trailer_name || null,
+                    trailer_url: tmdb?.trailer_url || null,
+                    trailer_embed_url: tmdb?.trailer_embed_url || null
+                }, 1800);
+            } catch (err) {
+                return handleScraperError(err, "Failed to fetch trailer from TMDB");
             }
         }
 
@@ -1140,25 +1050,10 @@ const handleRequest = async (request) => {
             const rawUrl = url.searchParams.get('url');
             if (!rawUrl) return jsonResponse({ error: "URL is required" }, 400);
             try {
-                const data = await scrapeHdPlay4uStreams(rawUrl, {
-                    title: url.searchParams.get('title'),
-                    year: url.searchParams.get('year'),
-                    type: url.searchParams.get('type')
-                });
-                return sendApiResponse(data, 0);
+                const data = await scrapeHdPlay4uStreams(rawUrl);
+                return sendApiResponse(data, 300);
             } catch (err) {
-                return handleScraperError(err, "Failed to extract embed player from servers");
-            }
-        }
-
-        if (pathname === '/movielinkbd/embed') {
-            const q = url.searchParams.get('q') || url.searchParams.get('title');
-            if (!q) return jsonResponse({ error: "Query 'q' or 'title' is required" }, 400);
-            try {
-                const srv = await scrapeMovieLinkBdEmbed(q, url.searchParams.get('year'), url.searchParams.get('type'));
-                return sendApiResponse({ source: 'MovieLinkBD', query: q, stream: srv }, 300);
-            } catch (err) {
-                return handleScraperError(err, "Failed to extract MovieLinkBD embed");
+                return handleScraperError(err, "Failed to extract embed player from HDPlay4u");
             }
         }
 
