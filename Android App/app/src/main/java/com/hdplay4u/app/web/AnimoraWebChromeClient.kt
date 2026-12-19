@@ -1,4 +1,4 @@
-﻿package com.hdplay4u.app.web
+package com.hdplay4u.app.web
 
 import android.graphics.Bitmap
 import android.view.View
@@ -47,9 +47,18 @@ class AnimoraWebChromeClient(private val controller: BrowserController) : WebChr
      * (DRM/EME) licensing, which carries no user data, and only for trusted first-party origins.
      */
     override fun onPermissionRequest(request: PermissionRequest) {
-        val trustedOrigin = AppUrlPolicy.isTrustedHost(request.origin.host)
+        val trustedOrigin = AppUrlPolicy.isTrustedHost(request.origin?.host)
+        if (!trustedOrigin) {
+            request.deny()
+            return
+        }
+        val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+        if (wantsAudio) {
+            controller.requestAudioCapturePermission(request)
+            return
+        }
         val allowed = request.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
-        if (trustedOrigin && allowed.isNotEmpty()) {
+        if (allowed.isNotEmpty()) {
             request.grant(allowed.toTypedArray())
         } else {
             request.deny()

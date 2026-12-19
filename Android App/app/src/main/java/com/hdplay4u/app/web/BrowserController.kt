@@ -1,7 +1,10 @@
-﻿package com.hdplay4u.app.web
+package com.hdplay4u.app.web
 
+import android.content.Intent
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.widget.Toast
@@ -56,11 +59,21 @@ class BrowserController(
     /** Set by the Activity: synchronous "is there a connection right now" check. */
     var connectivityProbe: (() -> Boolean)? = null
 
+    /** Set by the Activity: auto-start in-app download when web triggers a download. */
+    var onAutoDownload: ((DownloadRequest) -> Unit)? = null
+
+    /** Set by the Activity: runtime RECORD_AUDIO prompt for WebView Voice Search. */
+    var onAudioPermissionRequested: ((PermissionRequest) -> Unit)? = null
+
+    /** Set by the Activity: native Android Voice Search intent launcher. */
+    var onVoiceSearchRequested: (() -> Unit)? = null
+
     private var rendererGone = false
     private var shieldHandle: ScriptHandler? = null
 
     init {
         WebViewConfigurator.configure(webView)
+        webView.addJavascriptInterface(NativeShareBridge(), "HDPlay4uNative")
         webView.webViewClient = AnimoraWebViewClient(this)
         webView.webChromeClient = AnimoraWebChromeClient(this)
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
@@ -185,6 +198,75 @@ class BrowserController(
 
     // ---- Downloads ----
 
+    internal fun requestAudioCapturePermission(request: PermissionRequest) {
+        val handler = onAudioPermissionRequested
+        if (handler != null) {
+            activity.runOnUiThread { handler(request) }
+        } else {
+            request.deny()
+        }
+    }
+
+    internal fun triggerDirectDownload(url: String) {
+        onDownloadRequested(DownloadRequest(url, webView.settings.userAgentString, null, "video/mp4"))
+    }
+
+    internal fun deliverVoiceResult(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val quoted = org.json.JSONObject.quote(clean)
+        webView.evaluateJavascript("window.onNativeVoiceResult && window.onNativeVoiceResult($quoted);", null)
+    }
+
+    private inner class NativeShareBridge {
+        @JavascriptInterface
+        fun share(title: String?, text: String?, url: String?) {
+            activity.runOnUiThread {
+                val cleanTitle = title?.trim().orEmpty().ifEmpty { AppConfig.APP_NAME }
+                val body = listOfNotNull(
+                    text?.trim()?.takeIf { it.isNotEmpty() },
+                    url?.trim()?.takeIf { it.isNotEmpty() },
+                ).joinToString("\n")
+                if (body.isEmpty()) return@runOnUiThread
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, cleanTitle)
+                    putExtra(Intent.EXTRA_TEXT, body)
+                }
+                val chooser = Intent.createChooser(sendIntent, "Share $cleanTitle")
+                try {
+                    activity.startActivity(chooser)
+                } catch (_: Exception) { }
+            }
+        }
+
+        @JavascriptInterface
+        fun startVoiceSearch() {
+            activity.runOnUiThread {
+                onVoiceSearchRequested?.invoke()
+            }
+        }
+
+        @JavascriptInterface
+        fun download(url: String?, fileName: String?, title: String?, thumbnailUrl: String?) {
+            val cleanUrl = url?.trim().orEmpty()
+            if (cleanUrl.isEmpty()) return
+            activity.runOnUiThread {
+                onDownloadRequested(
+                    DownloadRequest(
+                        url = cleanUrl,
+                        userAgent = webView.settings.userAgentString,
+                        contentDisposition = null,
+                        mimeType = "video/mp4",
+                        explicitFileName = fileName,
+                        displayTitle = title,
+                        thumbnailUrl = thumbnailUrl,
+                    ),
+                )
+            }
+        }
+    }
+
     private fun onDownloadRequested(request: DownloadRequest) {
         val message = when {
             request.url.startsWith("blob:", true) || request.url.startsWith("data:", true) ->
@@ -195,7 +277,12 @@ class BrowserController(
         if (message != null) {
             Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
         } else {
-            pendingDownload = request // the UI asks the user before anything is saved
+            val auto = onAutoDownload
+            if (auto != null) {
+                auto(request)
+            } else {
+                pendingDownload = request
+            }
         }
     }
 

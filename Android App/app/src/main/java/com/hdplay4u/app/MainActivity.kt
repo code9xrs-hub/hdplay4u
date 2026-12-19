@@ -1,4 +1,4 @@
-﻿package com.hdplay4u.app
+package com.hdplay4u.app
 
 import android.Manifest
 import android.content.Intent
@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.webkit.PermissionRequest
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,6 +36,7 @@ import com.hdplay4u.app.ui.theme.Background
 import com.hdplay4u.app.util.NetworkMonitor
 import com.hdplay4u.app.web.BrowserController
 import com.hdplay4u.app.web.DownloadHandler
+import com.hdplay4u.app.web.InAppDownloadService
 
 class MainActivity : ComponentActivity() {
 
@@ -44,6 +47,21 @@ class MainActivity : ComponentActivity() {
     /** Download waiting for the legacy (Android 8-9) storage permission result. */
     private var downloadAwaitingPermission: DownloadRequest? = null
 
+    /** WebView voice search waiting for RECORD_AUDIO runtime permission. */
+    private var pendingAudioRequest: PermissionRequest? = null
+    private var pendingNativeVoiceSearch = false
+
+    private val voiceSearchLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                val spoken = matches?.firstOrNull()?.trim().orEmpty()
+                if (spoken.isNotEmpty()) {
+                    controller?.deliverVoiceResult(spoken)
+                }
+            }
+        }
+
     private val storagePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val request = downloadAwaitingPermission
@@ -53,6 +71,24 @@ class MainActivity : ComponentActivity() {
                 granted -> startDownload(request)
                 else -> toast(R.string.download_permission_denied)
             }
+        }
+
+    private val audioPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val req = pendingAudioRequest
+            pendingAudioRequest = null
+            if (req != null) {
+                if (granted) req.grant(req.resources) else req.deny()
+            }
+            if (pendingNativeVoiceSearch) {
+                pendingNativeVoiceSearch = false
+                if (granted) startNativeSpeechIntent() else toast(R.string.download_permission_denied)
+            }
+        }
+
+    private val startupPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            try { InAppDownloadService.ensureDownloadFolderExists() } catch (_: Exception) { }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +120,9 @@ class MainActivity : ComponentActivity() {
             savedWebState = savedInstanceState?.getBundle(BrowserController.KEY_WEB_STATE),
         )
         controller = browser
+        browser.onAutoDownload = this::startDownload
+        browser.onAudioPermissionRequested = this::requestAudioPermission
+        browser.onVoiceSearchRequested = this::launchVoiceSearch
 
         networkMonitor = NetworkMonitor(this) { online -> browser.onNetworkChanged(online) }
             .also {
@@ -91,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 browser.connectivityProbe = it::isOnline
             }
 
+        requestInitialPermissions()
         handleIntent(intent)
 
         setContent {
@@ -110,6 +150,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        requestInitialPermissions()
         handleIntent(intent)
     }
 
@@ -153,7 +194,62 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    // ---- Downloads ----
+    // ---- Permissions & Downloads ----
+
+    private fun requestInitialPermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        try { InAppDownloadService.ensureDownloadFolderExists() } catch (_: Exception) { }
+        if (needed.isNotEmpty()) {
+            startupPermissions.launch(needed.toTypedArray())
+        }
+    }
+
+    private fun launchVoiceSearch() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startNativeSpeechIntent()
+        } else {
+            pendingNativeVoiceSearch = true
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun startNativeSpeechIntent() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search...")
+        }
+        try {
+            voiceSearchLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Voice search is not available on this device", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun requestAudioPermission(request: PermissionRequest) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(request.resources)
+        } else {
+            pendingAudioRequest?.deny()
+            pendingAudioRequest = request
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     private fun startDownload(request: DownloadRequest) {
         val needsLegacyPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
@@ -163,6 +259,10 @@ class MainActivity : ComponentActivity() {
             downloadAwaitingPermission = request
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            startupPermissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
         when (DownloadHandler.enqueue(this, request)) {
             DownloadHandler.Result.STARTED -> toast(R.string.download_started)

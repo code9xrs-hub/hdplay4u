@@ -25,6 +25,11 @@ class AnimoraWebViewClient(private val controller: BrowserController) : WebViewC
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url.toString()
 
+        if (request.isForMainFrame && url.contains("download=1", ignoreCase = true) && AppUrlPolicy.isDownloadAllowed(url, "video/mp4")) {
+            controller.triggerDirectDownload(url)
+            return true
+        }
+
         if (request.isForMainFrame && controller.filterEnabled) {
             // Known ad hosts never get to navigate the main frame (redirect / pop-under chains).
             if (FilterRules.filter.shouldBlockUrl(url)) {
@@ -100,6 +105,24 @@ class AnimoraWebViewClient(private val controller: BrowserController) : WebViewC
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
+        if (AppUrlPolicy.isTrustedUrl(url)) {
+            view.evaluateJavascript(
+                """
+                (function(){
+                  if (typeof navigator.share !== 'function' && window.HDPlay4uNative) {
+                    navigator.share = function(data) {
+                      return new Promise(function(resolve) {
+                        var d = data || {};
+                        window.HDPlay4uNative.share(d.title || '', d.text || '', d.url || '');
+                        resolve();
+                      });
+                    };
+                  }
+                })();
+                """.trimIndent(),
+                null,
+            )
+        }
         controller.onPageFinished()
     }
 

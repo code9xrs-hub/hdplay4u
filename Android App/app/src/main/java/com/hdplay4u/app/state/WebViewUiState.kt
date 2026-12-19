@@ -1,4 +1,4 @@
-﻿package com.hdplay4u.app.state
+package com.hdplay4u.app.state
 
 import android.webkit.URLUtil
 import androidx.annotation.StringRes
@@ -22,18 +22,24 @@ enum class PageErrorKind(
     UNKNOWN(R.string.error_unknown_title, R.string.error_unknown_message, false),
 }
 
-/** A download the page asked for, waiting for the user's confirmation. */
+/** A download the page asked for. */
 data class DownloadRequest(
     val url: String,
     val userAgent: String?,
     val contentDisposition: String?,
     val mimeType: String?,
+    val explicitFileName: String? = null,
+    val displayTitle: String? = null,
+    val thumbnailUrl: String? = null,
 ) {
-    val fileName: String =
-        URLUtil.guessFileName(url, contentDisposition, mimeType)
-            .replace('/', '_')
-            .replace('\\', '_')
-            .take(120)
+    val fileName: String = run {
+        val fromExplicit = explicitFileName?.trim()?.takeIf { it.isNotEmpty() }
+        val fromQuery = try {
+            android.net.Uri.parse(url).getQueryParameter("filename")?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) { null }
+        val raw = fromExplicit ?: fromQuery ?: URLUtil.guessFileName(url, contentDisposition, mimeType)
+        raw.replace('/', '_').replace('\\', '_').take(140)
+    }
 
     val host: String = UrlPolicy.hostOf(url).orEmpty()
 }
