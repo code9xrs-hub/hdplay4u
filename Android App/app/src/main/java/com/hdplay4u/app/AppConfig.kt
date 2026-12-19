@@ -17,8 +17,7 @@ object AppConfig {
     /** Hosts (and their subdomains) that stay inside the WebView. */
     val TRUSTED_HOSTS: Set<String> = setOf(
         "hdplay4u-tv.pages.dev",
-        "hdplay4u-api.onrender.com",
-        "3000-agri46wurnnm6fr2j7n63hl2li.instabox.tech",
+        "your-api-domain.com",
         "hdplay4u.tv",
         "www.youtube-nocookie.com",
     )
@@ -28,11 +27,7 @@ object AppConfig {
      * Trusted hosts are always allowed.
      */
     val DOWNLOAD_EXTRA_HOSTS: Set<String> = setOf(
-        "hdplay4u-api.onrender.com",
-        "3000-agri46wurnnm6fr2j7n63hl2li.instabox.tech",
-        "bcdnw.hakunaymatata.com",
-        "bcdnxw.hakunaymatata.com",
-        "macdn.aoneroom.com",
+        "your-api-domain.com",
     )
 
     const val ENABLE_AD_TRACKER_FILTER_BY_DEFAULT = true

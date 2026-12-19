@@ -1,1 +1,1 @@
-window.HDPLAY4U_API_ORIGIN = 'https://hdplay4u-api.onrender.com';
+window.HDPLAY4U_API_ORIGIN = 'https://your-api-domain.com';

@@ -122,7 +122,7 @@ If you fork or rebuild this project under your own brand, domain, and package na
 | Setting | File | What to Change |
 | :--- | :--- | :--- |
 | **API Base URL** | [`web2/js/config.js`](web2/js/config.js) | Set `window.HDPLAY4U_API_ORIGIN = 'https://your-api-domain.com';` |
-| **TMDB API Key** | [`web2/js/preview.js`](web2/js/preview.js) | Update `DEFAULT_TMDB_API_KEY` if you want to use your own TMDB key |
+| **TMDB API Key** | [`web2/js/config.js`](web2/js/config.js) | Set `window.HDPLAY4U_TMDB_API_KEY = 'YOUR_TMDB_API_KEY';` |
 | **Web Base URL & SEO** | [`web2/index.html`](web2/index.html) | Update `<link rel="canonical">`, `og:url`, `og:image`, `twitter:image`, and JSON-LD `url` / `logo` to your domain |
 | **APK Download Links** | [`web2/index.html`](web2/index.html) | Update `https://github.com/code9xrs-hub/hdplay4u/releases/latest` (in `#androidTvAppLink` and `#appPromoModal`) to your GitHub repo |
 | **PWA Identity** | [`web2/manifest.json`](web2/manifest.json) | Update `name`, `short_name`, `description`, `theme_color`, `background_color` |
